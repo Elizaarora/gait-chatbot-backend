@@ -47,8 +47,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from models import ChatRequest
+from dotenv import load_dotenv
+import os
 from gemini_service import generate_answer
-from firebase_service import get_gait_data  # import our Firebase helper
+from firebase_service import get_gait_data
 
 from dotenv import load_dotenv
 import os
@@ -56,50 +58,63 @@ import os
 # Load environment variables
 load_dotenv()
 
-# Optional: check GEMINI_API_KEY
-print("GEMINI_API_KEY:", os.getenv("GEMINI_API_KEY"))
-
-# -------------------
 # Initialize FastAPI
-# -------------------
 app = FastAPI(title="Gait Analyzer Chatbot API")
 
-# CORS settings (allow frontend access)
+# CORS settings
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],   # restrict in production
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # -------------------
-# Health check
+# Health Check
 # -------------------
 @app.get("/")
 def root():
-    return {"message": "Gait Analyzer Chatbot Backend is running."}
+    return {
+        "message": "Gait Analyzer Chatbot Backend is running.",
+        "status": "healthy",
+        "endpoints": {
+            "chat": "/chat",
+            "data": "/data"
+        }
+    }
 
 # -------------------
-# Chat endpoint
+# Get Raw Gait Data
+# -------------------
+@app.get("/data")
+def get_data():
+    """
+    Endpoint to fetch raw gait data from Firebase.
+    Useful for debugging or direct data access.
+    """
+    data = get_gait_data()
+    return data
+
+# -------------------
+# Chat Endpoint
 # -------------------
 @app.post("/chat")
 def chat_endpoint(req: ChatRequest):
     """
-    Receives a question from frontend, fetches live Firebase gait data,
-    and returns a response from Gemini AI.
+    Main chat endpoint.
+    Receives a question, fetches live Firebase data, and returns AI response.
     """
-    # 1. Fetch realtime gait data from Firebase
-    data_bundle = get_gait_data()
-
-    if not data_bundle:
-        return {"answer": "No gait data found in Firebase yet."}
-
-    # 2. Call Gemini AI with question + live data
+    if not req.question or req.question.strip() == "":
+        return {
+            "answer": "Please ask a question about your gait analysis.",
+            "error": "Empty question"
+        }
+    
+    # Generate AI answer (it fetches Firebase data internally)
     answer = generate_answer(req.question)
-
-    # 3. Return response
+    
+    # Return clean response
     return {
-        "answer": answer,
-        "metadata": data_bundle  # optional: useful for frontend
-    } 
+        "answer": answer
+    }
