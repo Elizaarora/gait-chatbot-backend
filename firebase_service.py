@@ -55,6 +55,69 @@
 #         "allRecords": records
 #     }
 
+# import firebase_admin
+# from firebase_admin import credentials, db
+
+# # Initialize Firebase only once
+# if not firebase_admin._apps:
+#     cred = credentials.Certificate("serviceAccountKey.json")
+#     firebase_admin.initialize_app(cred, {
+#         'databaseURL': 'https://gaitanalyzer-c23c7-default-rtdb.firebaseio.com'
+#     })
+
+# def get_gait_data(firebase_path="/gaitData"):
+#     """
+#     Fetch all gait records AND the average_scores node from Firebase.
+#     Returns the latest record, all records, and average scores.
+#     """
+#     try:
+#         # Fetch gaitData records
+#         ref = db.reference(firebase_path)
+#         data = ref.get()
+
+#         # Fetch average_scores separately
+#         avg_ref = db.reference("/average_scores")
+#         avg_data = avg_ref.get()
+
+#         if not data:
+#             return {
+#                 "lastRecord": None,
+#                 "allRecords": [],
+#                 "recordCount": 0,
+#                 "averageScores": avg_data or {}
+#             }
+
+#         # Convert dict to list and ensure timestamp exists
+#         records = []
+#         for key, value in data.items():
+#             if isinstance(value, dict):
+#                 value['recordId'] = key
+#                 value['timestamp'] = value.get('timestamp', 0)
+#                 records.append(value)
+
+#         # Sort by timestamp
+#         records.sort(key=lambda x: x['timestamp'])
+
+#         # Get last record
+#         last_record = records[-1] if records else None
+
+#         return {
+#             "lastRecord": last_record,
+#             "allRecords": records,
+#             "recordCount": len(records),
+#             "averageScores": avg_data or {}
+#         }
+
+#     except Exception as e:
+#         print(f"[Firebase Error]: {e}")
+#         return {
+#             "lastRecord": None,
+#             "allRecords": [],
+#             "recordCount": 0,
+#             "averageScores": {},
+#             "error": str(e)
+#         }
+
 
 import firebase_admin
 from firebase_admin import credentials, db
@@ -68,10 +131,10 @@ if not firebase_admin._apps:
 
 def get_gait_data(firebase_path="/gaitData"):
     """
-    Fetch all gait records from Firebase.
-    Returns the latest record and all records sorted by timestamp.
+    Fetch all gait records AND the average_scores from Firebase.
     """
     try:
+        # Fetch entire gaitData node
         ref = db.reference(firebase_path)
         data = ref.get()
 
@@ -79,12 +142,19 @@ def get_gait_data(firebase_path="/gaitData"):
             return {
                 "lastRecord": None,
                 "allRecords": [],
-                "recordCount": 0
+                "recordCount": 0,
+                "averageScores": {}
             }
 
-        # Convert dict to list and ensure timestamp exists
+        # Extract average_scores (it's inside gaitData)
+        avg_scores = data.get("average_scores", {})
+
+        # Remove average_scores from data to process only records
+        records_data = {k: v for k, v in data.items() if k != "average_scores"}
+
+        # Convert dict to list
         records = []
-        for key, value in data.items():
+        for key, value in records_data.items():
             if isinstance(value, dict):
                 value['recordId'] = key
                 value['timestamp'] = value.get('timestamp', 0)
@@ -99,7 +169,8 @@ def get_gait_data(firebase_path="/gaitData"):
         return {
             "lastRecord": last_record,
             "allRecords": records,
-            "recordCount": len(records)
+            "recordCount": len(records),
+            "averageScores": avg_scores
         }
 
     except Exception as e:
@@ -108,5 +179,6 @@ def get_gait_data(firebase_path="/gaitData"):
             "lastRecord": None,
             "allRecords": [],
             "recordCount": 0,
+            "averageScores": {},
             "error": str(e)
         }
