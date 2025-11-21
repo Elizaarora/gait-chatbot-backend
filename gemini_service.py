@@ -227,6 +227,11 @@ Response: No gait data is currently available in the system. Please ensure the g
     recent_20_records = get_recent_records_summary(all_records, 20)
     
     prompt = f"""
+
+YOU MUST NOT answer any question unrelated to gait data, walking metrics, mobility, or the numbers provided. 
+If the question is unrelated, REPLY ONLY with:
+"I can only answer questions related to your gait or walking metrics."
+
 You are a helpful gait analysis assistant with access to both current and historical data. Answer the user's question DIRECTLY and ACCURATELY.
 
 User Question: {user_question}
@@ -280,8 +285,16 @@ Frequency: {frequency}
    - Explain what numbers mean in simple terms
    - Do NOT provide medical diagnosis
    - Round numbers to 2 decimal places
+   - Do NOT mention the total number of sessions unless the user explicitly asks
+     (“How many sessions?” or “How many readings do I have?”).
 
-Now answer the question clearly and directly.
+
+5. **Out Of Scope**
+    If the user asks anything NOT related to gait, walking, mobility, health classification, steps, historical gait data, or metrics shown:
+    → DO NOT answer the question.
+    → Respond with: 
+"   I can only answer questions related to your gait or walking metrics. Please ask something about your gait data."
+
 """
     return prompt
 
